@@ -2,7 +2,7 @@ from collections import Counter
 
 
 def run(program, start=0):
-    waypoints = "roygbvroygbvroygbvroygbvroygbvroygbvroygbvroygbv"
+    waypoints = "roygbv"
     position, N = start, len(waypoints)
     for color in program:
         position += 1
