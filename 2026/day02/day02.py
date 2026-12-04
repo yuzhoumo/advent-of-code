@@ -3,39 +3,39 @@ from collections import Counter
 
 def run(program, start=0):
     waypoints = "roygbvroygbvroygbvroygbvroygbvroygbvroygbvroygbv"
-    distance, N = start, len(waypoints)
+    position, N = start, len(waypoints)
     for color in program:
-        distance += 1
-        while waypoints[distance % N] != color:
-            distance += 1
-    return distance - start
+        position += 1
+        while waypoints[position % N] != color:
+            position += 1
+    return position - start
 
 
 def part1(program):
-    return run(program, 0)
+    return run(program)
 
 
 def part2(program):
     counts = Counter(list(program))
-    distance = position = 0
+    total_dist = position = 0
 
     for _ in program:
         best_dist, color = 0, None
         for candidate in counts.keys():
             if counts[candidate] == 0:
                 continue
-            d = run(candidate, position)
-            if d > best_dist:
-                best_dist = d
+            dist = run(candidate, position)
+            if dist > best_dist:
+                best_dist = dist
                 color = candidate
 
         if color is not None:
             counts[color] -= 1
             position = position + best_dist
 
-        distance += best_dist
+        total_dist += best_dist
 
-    return distance
+    return total_dist
 
 
 def main(input_str):

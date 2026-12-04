@@ -12,9 +12,9 @@ def rotated_squares(grid, r, c):
     total = 0
     for nr in range(1, rows - r):
         for nc in range(1, cols - c):
-            r1, c1 = r+nr, c+nc
-            r2, c2 = r+nc, c-nr
-            r3, c3 = r+nc+nr, c-nr+nc
+            r1, c1 = r+nr, c+nc       # top right
+            r2, c2 = r+nc, c-nr       # bottom left
+            r3, c3 = r+nc+nr, c-nr+nc # bottom right
             total += r1 < rows and r2 < rows and r3 < rows and \
                      c1 < cols and 0 <= c2 < cols and 0 <= c3 < cols and \
                      grid[r1][c1] == "#" and \
