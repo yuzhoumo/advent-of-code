@@ -1,4 +1,4 @@
-from collections import defaultdict
+from collections import deque
 
 
 def compute(button, display):
@@ -17,35 +17,35 @@ def compute(button, display):
 
 
 def part1(buttons):
-    stack = [(0, 3)]
+    dq = deque([(0, 3)])
     nums = set()
 
-    while stack:
-        display, n = stack.pop()
+    while dq:
+        display, n = dq.popleft()
         if n == 0:
             continue
         for b in buttons:
             d = compute(b, display)
             if display != d:
                 nums.add(d)
-                stack.append((d, n-1))
+                dq.append((d, n-1))
 
     return sum(nums)
 
 
 def part2(buttons):
-    stack = [0]
-    nums = defaultdict(int)
+    dq = deque([0])
+    nums = set()
 
-    while stack:
-        display = stack.pop()
+    while dq:
+        display = dq.popleft()
         for b in buttons:
             d = compute(b, display)
-            if len(str(d)) <= 4 and display != d and nums[d] < 2:
-                stack.append(d)
-                nums[d] += 1
+            if len(str(d)) <= 4 and display != d and d not in nums:
+                dq.append(d)
+                nums.add(d)
 
-    return sum(nums.keys())
+    return sum(nums)
 
 
 def main(input_str):
