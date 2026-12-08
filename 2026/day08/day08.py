@@ -1,3 +1,23 @@
+import math
+
+
+def pos(seed, i):
+    len_seed = len(seed)
+    while i > len_seed:
+        # step N increases length by 1+2+3+4... aka (N * (N + 1)) / 2
+        # we want max step such that (step * (step + 1)) // 2 + len_seed < i
+        # use quadratic formula instead of checking each step up to i
+        step = (math.isqrt(8 * (i - len_seed) - 7) + 1) // 2
+        prev_step = step - 1 # last step that doesn't make string longer than i
+        prev_len = (prev_step * (prev_step + 1)) // 2 + len_seed
+
+        pos_in_latest_chunk = i - prev_len
+        pos_in_reversed_chunk = step - pos_in_latest_chunk + 1
+        i = prev_step + pos_in_reversed_chunk
+
+    return seed[i-1]
+
+
 def part1(seed, start, length):
     buffer, i = list(seed), 1
     while len(buffer) < (start + length):
@@ -8,22 +28,7 @@ def part1(seed, start, length):
 
 
 def part2(seed, start, length):
-    len_seed = len(seed)
-
-    def pos(i):
-        while i > len_seed:
-            step = 1
-            while (step * (step + 1)) // 2 + len_seed < i:
-                step += 1
-
-            prev_step = step - 1
-            prev_len = (prev_step * (prev_step + 1)) // 2 + len_seed
-
-            i = prev_step + step - (i - prev_len) + 1
-
-        return seed[i-1]
-
-    return ''.join([pos(i) for i in range(start, start + length)])
+    return "".join([pos(seed, i) for i in range(start, start + length)])
 
 
 def main(input_str):
