@@ -1,13 +1,13 @@
 import re
-from collections import namedtuple
 from enum import Enum
 
 
-# Not my implemetation, treated as a library call :)
-def gaussian_elimination(a, b, tol=1e-12):
-    m = len(a)
-    n = len(a[0]) if m else 0
-    matrix = [list(map(float, row)) + [float(rhs)] for row, rhs in zip(a, b)]
+# Not my implementation, treat as library call :)
+def gauss_jordan(A, B, tol=1e-12):
+    m = len(A)
+    n = len(A[0]) if m else 0
+    k = len(B[0]) if m else 0
+    matrix = [list(map(float, row)) + list(map(float, rhs)) for row, rhs in zip(A, B)]
     pivot_cols = []
     row = 0
     for col in range(n):
@@ -18,109 +18,99 @@ def gaussian_elimination(a, b, tol=1e-12):
             continue
         matrix[row], matrix[pivot_row] = matrix[pivot_row], matrix[row]
         pivot = matrix[row][col]
-        for j in range(col, n + 1):
+        for j in range(col, n + k):
             matrix[row][j] /= pivot
         for r in range(m):
             if r != row:
                 factor = matrix[r][col]
                 if abs(factor) >= tol:
-                    for j in range(col, n + 1):
+                    for j in range(col, n + k):
                         matrix[r][j] -= factor * matrix[row][j]
-
         pivot_cols.append((row, col))
         row += 1
     for r in range(row, m):
-        if abs(matrix[r][n]) >= tol:
+        if any(abs(matrix[r][n + c]) >= tol for c in range(k)):
             raise ValueError("inconsistent system")
-    solution = [None] * n
+    solution = [[None] * k for _ in range(n)]
     for r, pcol in pivot_cols:
         if all(abs(matrix[r][j]) < tol for j in range(pcol + 1, n)):
-            solution[pcol] = matrix[r][n]
+            solution[pcol] = matrix[r][n:]
     return solution
 
 
-Instruction = namedtuple("Instruction", ["id", "op", "params"])
-
-
 class Op(Enum):
-    FROM    = 1
+    FROM = 1
     BETWEEN = 2
-    AT      = 3
+    AT = 3
 
 
 def parse(input_str):
-    lines = input_str.splitlines()
-    instructions = []
     p = re.compile(r"^([A-Z]+)\s(is\sat|is\sbetween|is)\s([,\d]+|[A-Z]+\sand\s[A-Z]+|[-+,\d]+\sfrom\s[A-Z]+)$")
-    names = set()
-    for line in lines:
+    instructions, names = [], set()
+
+    for line in input_str.splitlines():
         match = p.search(line)
         assert match is not None
-        name, action, operand = match.groups()
-        names.add(name)
+
+        symbol, action, operand = match.groups()
+        names.add(symbol)
+
         if action == "is":
             delta, other = operand.split(" from ")
-            deltas = delta.split(",")
-            dx, dy = int(deltas[0]), int(deltas[1])
-            instructions.append(Instruction(name, Op.FROM, [other, dx, dy]))
+            dx, dy = [int(d) for d in delta.split(",")]
+            instructions.append((symbol, Op.FROM, [other, dx, dy]))
             names.add(other)
         elif action == "is between":
-            a, b = operand.split(" and ")
-            instructions.append(Instruction(name, Op.BETWEEN, [a, b]))
-            names.add(a)
-            names.add(b)
+            ends = operand.split(" and ")
+            instructions.append((symbol, Op.BETWEEN, ends))
+            names.update(ends)
         else:
-            a, b = operand.split(",")
-            instructions.append(Instruction(name, Op.AT, [int(a), int(b)]))
-    return names, instructions
+            coords = [int(coord) for coord in operand.split(",")]
+            instructions.append((symbol, Op.AT, coords))
+
+    symbols = { name: i for i, name in enumerate(names) }
+    return instructions, symbols
 
 
-def solve(indices, instructions):
-    matrix_x, matrix_y = [], []
-    consts_x, consts_y = [], []
+def solve(instructions, symbols):
+    n_rows, n_cols = len(instructions), len(symbols)
+    A = [[0] * n_cols for _ in range(n_rows)]
+    B = [[0, 0] for _ in range(n_rows)]
 
-    for i in instructions:
-        row_x, row_y = len(indices) * [0], len(indices) * [0]
-        name, op, params = i
-        if op == Op.BETWEEN:
-            a, b = params
-            row_x[indices[a]], row_y[indices[a]] = -1, -1
-            row_x[indices[b]], row_y[indices[b]] = -1, -1
-            row_x[indices[name]], row_y[indices[name]] = 2, 2
+    for i, instruction in enumerate(instructions):
+        row = A[i]
+        name, op, params = instruction
 
-            consts_x.append(0)
-            consts_y.append(0)
-        elif op == Op.FROM:
-            other, dx, dy = params
+        match op:
+            case op.BETWEEN:
+                end1, end2 = params
+                row[symbols[end1]] = -1
+                row[symbols[name]] = 2
+                row[symbols[end2]] = -1
 
-            row_x[indices[name]], row_y[indices[name]] = 1, 1
-            row_x[indices[other]], row_y[indices[other]] = -1, -1
+            case op.FROM:
+                other, dx, dy = params
+                row[symbols[name]] = 1
+                row[symbols[other]] = -1
+                B[i][0] = dx
+                B[i][1] = dy
 
-            consts_x.append(dx)
-            consts_y.append(dy)
-        else:
-            row_x[indices[name]], row_y[indices[name]] = 1, 1
+            case op.AT:
+                x, y = params
+                row[symbols[name]] = 1
+                B[i][0] = x
+                B[i][1] = y
 
-            x, y = params
-            consts_x.append(x)
-            consts_y.append(y)
-
-        matrix_x.append(row_x)
-        matrix_y.append(row_y)
-
-    return list(zip(
-        gaussian_elimination(matrix_x, consts_x),
-        gaussian_elimination(matrix_y, consts_y),
-    ))
+    return gauss_jordan(A, B)
 
 
 def main(input_str):
-    names, instructions = parse(input_str)
-    indices = { name: i for i, name in enumerate(names) }
-    solution = solve(indices, instructions)
+    instructions, symbols = parse(input_str)
+    solution = solve(instructions, symbols)
+    shovel, x = solution[symbols["SHOVEL"]], solution[symbols["X"]]
 
-    print("Part 1:", solution[indices["SHOVEL"]])
-    print("Part 2:", solution[indices["X"]])
+    print(f"Part 1: {shovel[0]:.0f},{shovel[1]:.0f}")
+    print(f"Part 2: {x[0]:.0f},{x[1]:.0f}")
 
 
 if __name__ == "__main__":
